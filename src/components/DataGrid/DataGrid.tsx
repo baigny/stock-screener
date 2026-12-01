@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo } from "react";
 
 import {
   flexRender,
@@ -9,14 +9,23 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
+  type SortingState,
 } from "@tanstack/react-table";
+import { useStockStore } from "../../stores/stockStore";
 import type { Stock } from "../../types/stock";
 import stockColumns from "./stockColumns";
 
 const columns = stockColumns();
 
 export default function DataGrid({ stocks }: { stocks: Stock[] }) {
-  const [selected, setSelected] = useState<string | null>(null);
+  const selected = useStockStore((state) => state.selectedSymbol);
+  const setSelected = useStockStore((state) => state.setSelectedSymbol);
+  const sort = useStockStore((state) => state.sortConfig);
+  const setSort = useStockStore((state) => state.setSortConfig);
+  const sorting = useMemo<SortingState>(
+    () => (sort ? [{ id: sort.column, desc: sort.direction === "desc" }] : []),
+    [sort],
+  );
   const table = useReactTable({
     data: stocks,
     columns,
@@ -24,11 +33,20 @@ export default function DataGrid({ stocks }: { stocks: Stock[] }) {
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
-    initialState: {
-      pagination: { pageIndex: 0, pageSize: 50 },
-      sorting: [{ id: "marketCap", desc: true }],
-    },
+    initialState: { pagination: { pageIndex: 0, pageSize: 50 } },
+    state: { sorting },
     enableMultiSort: false,
+    onSortingChange: (updater) => {
+      const [next] = typeof updater === "function" ? updater(sorting) : updater;
+      setSort(
+        next
+          ? {
+              column: next.id as keyof Stock,
+              direction: next.desc ? "desc" : "asc",
+            }
+          : null,
+      );
+    },
     columnResizeMode: "onChange",
     sortDescFirst: false,
   });
