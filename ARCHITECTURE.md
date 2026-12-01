@@ -1,0 +1,65 @@
+# Stock Screener architecture
+
+## Component hierarchy
+
+```mermaid
+flowchart TD
+    Root["Root layout (server)"] --> Screener["Screener page (server)"]
+    Root --> Detail["Stock detail page (server)"]
+    Screener --> Provider["AppProviders (client)"]
+    Provider --> Results["StockResults"]
+    Results --> Status["Loading or retry"]
+    Results --> Grid["DataGrid"]
+    Grid --> Table["TanStack Table"]
+```
+
+## State and data flow
+
+```mermaid
+flowchart LR
+    subgraph Server["Next.js server"]
+        Seed["Seeded stock and OHLCV generator"]
+        API["Mock stock API"]
+        Detail["Stock detail page"]
+        Seed --> API
+        Seed --> Detail
+    end
+    subgraph Browser["Browser"]
+        Hook["useStockData"]
+        Cache["TanStack Query cache"]
+        Results["StockResults"]
+        Grid["DataGrid"]
+        UI["Zustand UI store"]
+        Table["TanStack Table state"]
+        Disk["Browser local storage"]
+        Prices["Zustand / Immer quote store"]
+        Hook --> Cache --> Results --> Grid
+        Grid -->|Sort and symbol selection| UI
+        UI -->|Selectors| Grid
+        UI <-->|Watchlist persistence| Disk
+        Grid <-->|Pagination and column sizing| Table
+    end
+    API -->|Stock universe| Hook
+    Stream["Future streaming milestone"] -.->|Quote batches| Prices
+```
+
+Next.js owns routing, metadata, and mock HTTP endpoints. The detail route calls the
+same generator as the API. Prices, prior closes, and volumes come from the same
+history generator, so the quote and chart data use a common baseline.
+
+## Decision log
+
+| Choice                             | Rationale                                                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Next.js 14 App Router and React 18 | Render the shell and symbol metadata on the server while keeping sorting, resizing, and selection interactive.                                    |
+| Strict TypeScript                  | Tie each filter field to its allowed operator and value. Share a discriminated API response contract with the client.                             |
+| TanStack Table and Virtual         | Use the headless row model for sorting and sizing. The foundation uses pages of 50 rows, with virtual scrolling scheduled for the grid milestone. |
+| TanStack Query                     | Cache the universe and expose request status, cancellation, and retry through a testable hook.                                                    |
+| Zustand and Immer                  | Keep UI state independent of quote batches. Persist only the watchlist and scope future subscriptions to individual symbols.                      |
+| Lightweight Charts and ws          | Use a financial candlestick library and a real WebSocket transport in the chart and streaming milestones.                                         |
+| Tailwind and Vitest                | Keep style rules near their components and run React Testing Library tests locally.                                                               |
+
+## Case studies from the brief
+
+- **Zerodha Kite.** The brief describes batching market data before rendering. The separate quote store accepts batch updates, providing the state boundary for animation-frame batching in the streaming milestone.
+- **Screener.in.** The brief emphasizes expressive screening queries. The typed field, operator, and value contracts support nested AND and OR groups for the filter-engine milestone.
