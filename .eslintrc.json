@@ -1,0 +1,11 @@
+{
+  "root": true,
+  "extends": [
+    "airbnb-base",
+    "airbnb-typescript/base",
+    "next/core-web-vitals",
+    "prettier"
+  ],
+  "parserOptions": { "project": "./tsconfig.json" },
+  "ignorePatterns": ["next-env.d.ts", "postcss.config.cjs"]
+}
