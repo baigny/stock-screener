@@ -37,7 +37,7 @@ Stock detail, OHLCV history, and fundamentals are available under
 
 - [Architecture](ARCHITECTURE.md) documents the component hierarchy, data and
   state flow, and framework decisions.
-- [Day 1 progress](progress/day-01.md) records the foundation tasks.
+- [Days 1–3 progress](progress/day-01-03.md) records Tasks 1.1–1.6.
 
 The foundation grid shows 50 stocks per page. Virtual scrolling, advanced
 filters, candlestick charts, and WebSocket updates are later milestones.
