@@ -26,8 +26,12 @@ export function GET(request: NextRequest, { params }: Context) {
   const start = performance.now();
   const [resource, symbol, section, extra] = params.resource;
   if (resource === "sectors" && !symbol) {
+    const taxonomy = new Map<string, string[]>();
+    SECTORS.forEach(({ name, industries }) => {
+      taxonomy.set(name, [...(taxonomy.get(name) ?? []), ...industries]);
+    });
     return respond(
-      SECTORS.map(({ name, industries }) => ({ name, industries })),
+      Array.from(taxonomy, ([name, industries]) => ({ name, industries })),
       start,
     );
   }

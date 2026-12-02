@@ -4,12 +4,38 @@ import { generateOHLCV, round2, seededRandom } from "./ohlcvGenerator";
 
 const UNIVERSE_SIZE = 5000;
 const SEED = 271126;
+const LARGE_CAP_FLOOR = 50000;
 const CAPS: readonly [MarketCapCategory, number, number, number][] = [
-  ["Large Cap", 100, 50000, 2000000],
+  ["Large Cap", 100, LARGE_CAP_FLOOR, 2000000],
   ["Mid Cap", 400, 10000, 49999],
   ["Small Cap", 1500, 1000, 9999],
   ["Micro Cap", 3000, 50, 999],
 ];
+
+type MetricSample = { value: number; min: number; max: number };
+
+// Uniformly shift samples to meet a sector mean while honoring each stock?s range.
+function fitSectorAverage(samples: MetricSample[], target: number): number[] {
+  const bounded = ({ value, min, max }: MetricSample, shift: number) =>
+    Math.min(max, Math.max(min, value + shift));
+  let lower = Math.min(...samples.map(({ min, value }) => min - value));
+  let upper = Math.max(...samples.map(({ max, value }) => max - value));
+  for (let i = 0; i < 24; i += 1) {
+    const shift = (lower + upper) / 2;
+    const mean =
+      samples.reduce((sum, sample) => sum + bounded(sample, shift), 0) /
+      samples.length;
+    if (mean < target) lower = shift;
+    else upper = shift;
+  }
+  return samples.map((sample) => round2(bounded(sample, (lower + upper) / 2)));
+}
+
+function peBounds(growth: number, preliminaryPE: number): [number, number] {
+  if (growth > 25) return [20, 80];
+  if (growth <= 5) return preliminaryPE < 0 ? [-20, -0.01] : [5, 15];
+  return [5, 80];
+}
 
 function makeUniverse() {
   const random = seededRandom(SEED);
@@ -23,10 +49,14 @@ function makeUniverse() {
   const inputs = CAPS.flatMap(([category, count, min, max]) =>
     Array.from({ length: count }, () => ({
       category,
-      marketCap: round2(min * (max / min) ** random()),
+      marketCap: round2(
+        category === "Large Cap"
+          ? min + (max - min) * random() ** 0.45
+          : min * (max / min) ** random(),
+      ),
     })),
   ).sort((a, b) => b.marketCap - a.marketCap);
-  return inputs.map(({ category, marketCap }, index) => {
+  const entries = inputs.map(({ category, marketCap }, index) => {
     const sector = sectors[index];
     const seed = SEED + index + 1;
     const between = (min: number, max: number) =>
@@ -134,22 +164,7 @@ function makeUniverse() {
       rsi14,
       sma50: round2(avgClose(50)),
       sma200: round2(avgClose(200)),
-      beta:
-        category === "Large Cap"
-          ? Math.min(
-              1.2,
-              Math.max(0.5, round2(sector.beta + between(-0.3, 0.2))),
-            )
-          : Math.min(
-              2.5,
-              Math.max(
-                0.3,
-                round2(
-                  sector.beta +
-                    between(-0.35, category === "Micro Cap" ? 1.1 : 0.5),
-                ),
-              ),
-            ),
+      beta: between(-0.06, 0.06),
       atr: round2(
         last14
           .slice(1)
@@ -169,8 +184,50 @@ function makeUniverse() {
       volumeVsAvg,
       volatility,
     };
-    return { stock, seed, startPrice, averageVolume };
+    return { stock, seed, startPrice, averageVolume, sector };
   });
+  SECTORS.forEach((sector) => {
+    const stocks = entries
+      .filter((entry) => entry.sector === sector)
+      .map((entry) => entry.stock);
+    const betas = fitSectorAverage(
+      stocks.map((stock) => {
+        const large = stock.marketCapCategory === "Large Cap";
+        return {
+          value: stock.beta - (0.6 * stock.marketCap) / LARGE_CAP_FLOOR,
+          min: large ? 0.5 : 0.3,
+          max: large ? 1.2 : 2.5,
+        };
+      }),
+      sector.beta,
+    );
+    const priceEarnings = fitSectorAverage(
+      stocks.map((stock) => {
+        const value = stock.pe ?? 5;
+        const [min, max] = peBounds(stock.revenueGrowthYoY, value);
+        return { value, min, max };
+      }),
+      sector.pe,
+    );
+    const yields = fitSectorAverage(
+      stocks.map((stock) => ({
+        value: stock.dividendYield,
+        min: 0,
+        max: sector.yield * 3,
+      })),
+      sector.yield,
+    );
+    stocks.forEach((stock, index) => {
+      const pe = priceEarnings[index];
+      Object.assign(stock, {
+        beta: betas[index],
+        pe,
+        eps: round2(stock.lastPrice / pe),
+        dividendYield: yields[index],
+      });
+    });
+  });
+  return entries;
 }
 
 let universe: ReturnType<typeof makeUniverse> | undefined;
