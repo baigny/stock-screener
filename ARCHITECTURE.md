@@ -10,6 +10,8 @@ flowchart TD
     Provider --> Results["StockResults"]
     Results --> Status["Loading or retry"]
     Results --> Grid["DataGrid"]
+    Grid --> SymbolLink["Symbol link"]
+    SymbolLink --> Detail
     Grid --> Table["TanStack Table"]
 ```
 
@@ -27,25 +29,32 @@ flowchart LR
     subgraph Browser["Browser"]
         Hook["useStockData"]
         Cache["TanStack Query cache"]
-        Results["StockResults"]
+        Results["StockResults (loading, error or rows)"]
         Grid["DataGrid"]
         UI["Zustand UI store"]
-        Table["TanStack Table state"]
+        Table["Local grid state (page and column widths)"]
         Disk["Browser local storage"]
         Prices["Zustand / Immer quote store"]
-        Hook --> Cache --> Results --> Grid
+        Results -->|useQuery| Hook
+        Hook <-->|Cache, retry and refresh| Cache
+        Hook -->|Result state and stock rows| Results
+        Results -->|Stock rows| Grid
         Grid -->|Sort and symbol selection| UI
         UI -->|Selectors| Grid
         UI <-->|Watchlist persistence| Disk
         Grid <-->|Pagination and column sizing| Table
     end
-    API -->|Stock universe| Hook
+    Hook -->|GET /api/stocks| API
+    API -->|HTTP status and typed stock payload| Hook
     Stream["Future streaming milestone"] -.->|Quote batches| Prices
 ```
 
 Next.js owns routing, metadata, and mock HTTP endpoints. The detail route calls the
 same generator as the API. Prices, prior closes, and volumes come from the same
-history generator, so the quote and chart data use a common baseline.
+history generator, so the quote and chart data use a common baseline. The universe
+allocates the PDF?s B5 cap bands and sector groups before calibrating P/E, beta,
+and dividend yield to their group averages. The beta adjustment keeps each
+stock within its cap-band limits.
 
 ## Decision log
 
