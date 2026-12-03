@@ -1,5 +1,12 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Stock } from "../../types/stock";
+import {
+  ChangeCell,
+  MarketCapCell,
+  PriceCell,
+  RSICell,
+  VolumeCell,
+} from "./StockCells";
 
 const labels: Record<keyof Stock, string> = {
   symbol: "Symbol",
@@ -67,19 +74,19 @@ const categories = new Set<keyof Stock>([
   "bollingerPosition",
   "volumeVsAvg",
 ]);
-const inr = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  minimumFractionDigits: 2,
-});
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
 function formatValue(field: keyof Stock, value: Stock[keyof Stock]) {
   if (Array.isArray(value)) return value.join(", ") || "—";
   if (value === null) return "—";
   if (typeof value !== "number") return value;
-  if (priceFields.has(field)) return inr.format(value);
-  if (field === "marketCap") return `${number.format(value)} Cr`;
+  if (field === "changeAbsolute" || field === "changePercent")
+    return <ChangeCell value={value} percent={field === "changePercent"} />;
+  if (priceFields.has(field)) return <PriceCell value={value} />;
+  if (field === "volume" || field === "avgVolume20D")
+    return <VolumeCell value={value} />;
+  if (field === "rsi14") return <RSICell value={value} />;
+  if (field === "marketCap") return <MarketCapCell value={value} />;
   return number.format(value);
 }
 
