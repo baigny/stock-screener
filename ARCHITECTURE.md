@@ -42,7 +42,9 @@ flowchart LR
         Grid -->|Sort and symbol selection| UI
         UI -->|Selectors| Grid
         UI <-->|Watchlist persistence| Disk
-        Grid <-->|Pagination and column sizing| Table
+        Grid <-->|Column sizing and pinning| Table
+        Grid -->|Sorted row count and scroll element| Virtual["TanStack Virtual"]
+        Virtual -->|Visible row indexes and spacer heights| Grid
     end
     Hook -->|GET /api/stocks| API
     API -->|HTTP status and typed stock payload| Hook
@@ -58,15 +60,15 @@ stock within its cap-band limits.
 
 ## Decision log
 
-| Choice                             | Rationale                                                                                                                                         |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Next.js 14 App Router and React 18 | Render the shell and symbol metadata on the server while keeping sorting, resizing, and selection interactive.                                    |
-| Strict TypeScript                  | Tie each filter field to its allowed operator and value. Share a discriminated API response contract with the client.                             |
-| TanStack Table and Virtual         | Use the headless row model for sorting and sizing. The foundation uses pages of 50 rows, with virtual scrolling scheduled for the grid milestone. |
-| TanStack Query                     | Cache the universe and expose request status, cancellation, and retry through a testable hook.                                                    |
-| Zustand and Immer                  | Keep UI state independent of quote batches. Persist only the watchlist and scope future subscriptions to individual symbols.                      |
-| Lightweight Charts and ws          | Use a financial candlestick library and a real WebSocket transport in the chart and streaming milestones.                                         |
-| Tailwind and Vitest                | Keep style rules near their components and run React Testing Library tests locally.                                                               |
+| Choice                             | Rationale                                                                                                                    |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Next.js 14 App Router and React 18 | Render the shell and symbol metadata on the server while keeping sorting, resizing, and selection interactive.               |
+| Strict TypeScript                  | Tie each filter field to its allowed operator and value. Share a discriminated API response contract with the client.        |
+| TanStack Table and Virtual         | Use TanStack Table for sorting, sizing, and pinning, and TanStack Virtual to render the visible window of fixed-height rows. |
+| TanStack Query                     | Cache the universe and expose request status, cancellation, and retry through a testable hook.                               |
+| Zustand and Immer                  | Keep UI state independent of quote batches. Persist only the watchlist and scope future subscriptions to individual symbols. |
+| Lightweight Charts and ws          | Use a financial candlestick library and a real WebSocket transport in the chart and streaming milestones.                    |
+| Tailwind and Vitest                | Keep style rules near their components and run React Testing Library tests locally.                                          |
 
 ## Case studies from the brief
 
