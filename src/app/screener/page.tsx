@@ -1,5 +1,8 @@
 import AppProviders from "../../components/Layout/AppProviders";
 import StockResults from "../../components/DataGrid/StockResults";
+import { LAST_SESSION } from "../../lib/ohlcvGenerator";
+
+const snapshot = new Date(LAST_SESSION * 1000).toISOString().slice(0, 10);
 
 export default function ScreenerPage() {
   return (
@@ -8,6 +11,9 @@ export default function ScreenerPage() {
         <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
           Stock Screener
         </h1>
+        <p className="text-xs text-slate-600">
+          Simulated data snapshot <time dateTime={snapshot}>{snapshot}</time>
+        </p>
       </header>
       <AppProviders>
         <StockResults />
