@@ -30,6 +30,8 @@ flowchart LR
         Hook["useStockData"]
         Cache["TanStack Query cache"]
         Results["StockResults (loading, error or rows)"]
+        Filters["FilterPanel"]
+        Engine["Filter engine"]
         Grid["DataGrid"]
         UI["Zustand UI store"]
         Table["Local grid state (page and column widths)"]
@@ -38,7 +40,12 @@ flowchart LR
         Results -->|useQuery| Hook
         Hook <-->|Cache, retry and refresh| Cache
         Hook -->|Result state and stock rows| Results
-        Results -->|Stock rows| Grid
+        Results -->|Stock universe| Engine
+        Filters -->|Criteria and presets| UI
+        UI -->|Active criteria and watchlist| Engine
+        Prices -->|Quote timestamps| Engine
+        Engine -->|Matching stock rows| Grid
+        Engine -->|Match count| Filters
         Grid -->|Sort and symbol selection| UI
         UI -->|Selectors| Grid
         UI <-->|Watchlist persistence| Disk
