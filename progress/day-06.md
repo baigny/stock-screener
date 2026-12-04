@@ -36,6 +36,13 @@ Days 7 through 9: Filter Engine (Tasks 3.1 through 3.5).
 - The five-criterion test met the under-200 ms target for 5,000 simulated stocks.
 - Playwright in Chrome checked filter combinations, empty results, removable chips, presets, clear all, focus traversal, and mobile layout.
 
+## PDF audit follow-up
+
+- Verified 18 Technical Breakout matches in the seeded universe and reconciled the grid RSI with 252-session Wilder RSI.
+- Added compound filter bindings, AND/OR controls, range limits that include the seeded extremes, and a development performance measure.
+- Added breakpoint-specific columns, the mobile filter overlay, keyboard resizing, focus styling, and filter/grid error fallbacks.
+- Validated preset expressions at the API boundary. Per-preset cookie keys prevent overlapping saves from overwriting each other. Older saved presets remain readable.
+
 ## AI Tools Used Today
 
 - Codex assisted with implementation and verification.

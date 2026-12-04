@@ -44,3 +44,7 @@ individual criteria. The result count updates as criteria change. Use **Go to
 row** to jump within those results, the column menu to pin columns, and **?**
 inside the grid to see keyboard shortcuts. Candlestick charts and WebSocket
 updates are scheduled for later milestones.
+
+Run `npm run test:coverage` for Vitest coverage. For the browser regression,
+install Google Chrome, run `npm run build`, then run `npm run test:e2e`.
+Playwright starts the production build on port 3000.
