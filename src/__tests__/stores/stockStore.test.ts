@@ -41,3 +41,30 @@ test("ignores a quote older than the current symbol quote", () => {
     100,
   );
 });
+
+test("replaces a criterion by ID and removes it without changing the sort", () => {
+  const { addFilter, removeFilter, setSortConfig } = useStockStore.getState();
+  const originalSort = useStockStore.getState().sortConfig;
+  const sort = { column: "lastPrice", direction: "asc" } as const;
+  const filter = {
+    id: "price",
+    field: "lastPrice",
+    operator: "gte",
+    enabled: true,
+  } as const;
+
+  try {
+    setSortConfig(sort);
+    addFilter({ ...filter, value: 100 });
+    addFilter({ ...filter, value: 200 });
+    expect(useStockStore.getState().activeFilters).toEqual([
+      { ...filter, value: 200 },
+    ]);
+    removeFilter(filter.id);
+    expect(useStockStore.getState().activeFilters).toEqual([]);
+    expect(useStockStore.getState().sortConfig).toEqual(sort);
+  } finally {
+    removeFilter(filter.id);
+    setSortConfig(originalSort);
+  }
+});
