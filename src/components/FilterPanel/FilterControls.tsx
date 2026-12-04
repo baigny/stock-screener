@@ -4,6 +4,40 @@ import { useState } from "react";
 
 const INPUT = "min-w-0 rounded border border-slate-300 px-2 py-1";
 
+function RangeNumberInput({
+  label,
+  bound,
+  min,
+  max,
+  onCommit,
+}: {
+  label: string;
+  bound: number;
+  min: number;
+  max: number;
+  onCommit: (value: number) => number;
+}) {
+  const [draft, setDraft] = useState(String(bound));
+  return (
+    <input
+      aria-label={label}
+      className={INPUT}
+      type="number"
+      min={min}
+      max={max}
+      step="any"
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={({ currentTarget }) =>
+        setDraft(String(onCommit(currentTarget.valueAsNumber)))
+      }
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+      }}
+    />
+  );
+}
+
 export function RangeFilter({
   label,
   min,
@@ -41,22 +75,13 @@ export function RangeFilter({
       <legend className="font-medium">{label}</legend>
       <div className="grid grid-cols-2 gap-2">
         {ends.map((end, index) => (
-          <input
+          <RangeNumberInput
             key={end + bounds[index]}
-            aria-label={`${label} ${end}`}
-            className={INPUT}
-            type="number"
+            label={`${label} ${end}`}
+            bound={bounds[index]}
             min={min}
             max={max}
-            step="any"
-            defaultValue={bounds[index]}
-            onBlur={({ currentTarget }) => {
-              const input = currentTarget;
-              input.valueAsNumber = update(index, input.valueAsNumber);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
-            }}
+            onCommit={(next) => update(index, next)}
           />
         ))}
       </div>

@@ -11,11 +11,15 @@ enableMapSet();
 
 interface StockStore {
   activeFilters: FilterConfig[];
+  filterOperator: "and" | "or";
+  orFilterIds: string[];
   sortConfig: SortConfig | null;
   selectedSymbol: string | null;
   watchlist: string[];
   addFilter: (filter: FilterConfig) => void;
   setFilters: (filters: FilterConfig[]) => void;
+  setFilterOperator: (operator: "and" | "or") => void;
+  toggleOrFilter: (id: string) => void;
   removeFilter: (id: string) => void;
   clearAllFilters: () => void;
   setSortConfig: (sort: SortConfig | null) => void;
@@ -28,6 +32,8 @@ export const useStockStore = create<StockStore>()(
     persist(
       immer((set) => ({
         activeFilters: [],
+        filterOperator: "and",
+        orFilterIds: [],
         sortConfig: { column: "marketCap", direction: "desc" },
         selectedSymbol: null,
         watchlist: [],
@@ -37,12 +43,22 @@ export const useStockStore = create<StockStore>()(
             if (index < 0) activeFilters.push(filter);
             else activeFilters.splice(index, 1, filter);
           }),
-        setFilters: (activeFilters) => set({ activeFilters }),
-        removeFilter: (id) =>
-          set(({ activeFilters }) => ({
-            activeFilters: activeFilters.filter((filter) => filter.id !== id),
+        setFilters: (activeFilters) =>
+          set({ activeFilters, filterOperator: "and", orFilterIds: [] }),
+        setFilterOperator: (filterOperator) => set({ filterOperator }),
+        toggleOrFilter: (id) =>
+          set(({ orFilterIds }) => ({
+            orFilterIds: orFilterIds.includes(id)
+              ? orFilterIds.filter((item) => item !== id)
+              : [...orFilterIds, id],
           })),
-        clearAllFilters: () => set({ activeFilters: [] }),
+        removeFilter: (id) =>
+          set(({ activeFilters, orFilterIds }) => ({
+            activeFilters: activeFilters.filter((filter) => filter.id !== id),
+            orFilterIds: orFilterIds.filter((item) => item !== id),
+          })),
+        clearAllFilters: () =>
+          set({ activeFilters: [], filterOperator: "and", orFilterIds: [] }),
         setSortConfig: (sortConfig) => set({ sortConfig }),
         setSelectedSymbol: (selectedSymbol) => set({ selectedSymbol }),
         toggleWatchlist: (symbol) =>

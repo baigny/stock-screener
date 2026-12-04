@@ -29,5 +29,10 @@ export default function runStockFilters(
     },
   );
   const matches = compiled ? stocks.filter(compiled) : stocks;
-  return { matches, durationMs: performance.now() - start };
+  const end = performance.now();
+  if (process.env.NODE_ENV === "development") {
+    performance.clearMeasures("stock-screener:filter");
+    performance.measure("stock-screener:filter", { start, end });
+  }
+  return { matches, durationMs: end - start };
 }

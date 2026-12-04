@@ -1,0 +1,3 @@
+const RECENT_QUOTE_WINDOW_MS = 60_000;
+
+export default RECENT_QUOTE_WINDOW_MS;

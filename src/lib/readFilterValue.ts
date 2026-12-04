@@ -1,3 +1,4 @@
+import RECENT_QUOTE_WINDOW_MS from "../constants/FILTER_TIMING";
 import type { FilterConfig } from "../types/filters";
 import type { PriceUpdate, Stock } from "../types/stock";
 
@@ -36,7 +37,7 @@ export default function readFilterValue(
       const update = context.livePrices?.get(stock.symbol);
       if (!update || context.now === undefined) return false;
       const age = context.now - update.timestamp;
-      return age >= 0 && age <= 60_000;
+      return age >= 0 && age < RECENT_QUOTE_WINDOW_MS;
     }
     default:
       return stock[field];
