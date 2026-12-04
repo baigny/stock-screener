@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import RANGE_CRITERIA from "../../constants/FILTER_CRITERIA";
+import FILTER_PRESETS from "../../constants/FILTER_PRESETS";
 import { useStockStore } from "../../stores/stockStore";
 import type { FilterConfig } from "../../types/filters";
 import type { Stock } from "../../types/stock";
@@ -61,6 +62,7 @@ export default function FilterPanel({
   const add = useStockStore((state) => state.addFilter);
   const remove = useStockStore((state) => state.removeFilter);
   const clear = useStockStore((state) => state.clearAllFilters);
+  const setFilters = useStockStore((state) => state.setFilters);
   const find = (field: FilterConfig["field"]) =>
     filters.find((filter) => filter.field === field);
   const enabled = filters.filter((filter) => filter.enabled);
@@ -130,6 +132,24 @@ export default function FilterPanel({
           Showing {count.toLocaleString("en-IN")} of{" "}
           {stocks.length.toLocaleString("en-IN")} stocks
         </p>
+        <label className="mb-2 block font-medium">
+          Apply preset
+          <select
+            className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
+            value=""
+            onChange={(event) => {
+              const preset = FILTER_PRESETS.find(
+                ({ name }) => name === event.target.value,
+              );
+              if (preset) setFilters(preset.filters);
+            }}
+          >
+            <option value="">Choose a preset</option>
+            {FILTER_PRESETS.map(({ name }) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </label>
         <label className="block">
           <span className="sr-only">Search filters</span>
           <input

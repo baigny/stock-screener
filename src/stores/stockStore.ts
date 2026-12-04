@@ -15,6 +15,7 @@ interface StockStore {
   selectedSymbol: string | null;
   watchlist: string[];
   addFilter: (filter: FilterConfig) => void;
+  setFilters: (filters: FilterConfig[]) => void;
   removeFilter: (id: string) => void;
   clearAllFilters: () => void;
   setSortConfig: (sort: SortConfig | null) => void;
@@ -36,6 +37,7 @@ export const useStockStore = create<StockStore>()(
             if (index < 0) activeFilters.push(filter);
             else activeFilters.splice(index, 1, filter);
           }),
+        setFilters: (activeFilters) => set({ activeFilters }),
         removeFilter: (id) =>
           set(({ activeFilters }) => ({
             activeFilters: activeFilters.filter((filter) => filter.id !== id),
