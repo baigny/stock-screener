@@ -103,6 +103,18 @@ describe("advanced stock grid", () => {
     );
   });
 
+  it("resizes the Symbol column with the keyboard", () => {
+    render(<DataGrid stocks={stocks(50)} />);
+    const resize = screen.getByRole("separator", {
+      name: "Resize Symbol column",
+    });
+    const previous = Number(resize.getAttribute("aria-valuenow"));
+    fireEvent.keyDown(resize, { key: "ArrowRight" });
+    expect(resize.getAttribute("aria-valuenow")).toBe(String(previous + 10));
+    fireEvent.keyDown(resize, { key: "ArrowLeft" });
+    expect(resize.getAttribute("aria-valuenow")).toBe(String(previous));
+  });
+
   it("moves the active cell and handles watchlist and detail shortcuts", () => {
     render(<DataGrid stocks={stocks(50)} />);
     const grid = screen.getByRole("grid");

@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import SECTORS from "../../../constants/SECTORS";
+import isFilterExpression from "../../../lib/isFilterExpression";
 import { apiError, respond, stockFundamentals } from "../../../lib/mockApi";
 import {
   findMockStock,
@@ -10,16 +11,36 @@ import {
 export const dynamic = "force-dynamic";
 
 type Context = { params: { resource: string[] } };
+const PRESET_COOKIE = "stock-screener-presets";
+const PRESET_ITEM_PREFIX = "stock-screener-preset-";
+
+function parseCookie(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+}
 
 function readPresets(request: NextRequest): unknown[] {
-  try {
-    const value: unknown = JSON.parse(
-      request.cookies.get("stock-screener-presets")?.value ?? "[]",
-    );
-    return Array.isArray(value) ? value : [];
-  } catch {
-    return [];
-  }
+  const legacy = parseCookie(request.cookies.get(PRESET_COOKIE)?.value ?? "[]");
+  const items = request.cookies
+    .getAll()
+    .filter(({ name }) => name.startsWith(PRESET_ITEM_PREFIX))
+    .map(({ value }) => parseCookie(value));
+  return [...(Array.isArray(legacy) ? legacy : []), ...items].filter(
+    (preset: unknown) =>
+      Boolean(
+        preset &&
+        typeof preset === "object" &&
+        "expression" in preset &&
+        isFilterExpression(preset.expression) &&
+        "id" in preset &&
+        typeof preset.id === "string" &&
+        "name" in preset &&
+        typeof preset.name === "string",
+      ),
+  );
 }
 
 export function GET(request: NextRequest, { params }: Context) {
@@ -110,8 +131,7 @@ export async function POST(request: NextRequest, { params }: Context) {
       typeof input.name !== "string" ||
       !input.name.trim() ||
       input.name.length > 80 ||
-      !input.expression ||
-      typeof input.expression !== "object"
+      !isFilterExpression(input.expression)
     ) {
       return apiError(
         400,
@@ -125,17 +145,22 @@ export async function POST(request: NextRequest, { params }: Context) {
       name: input.name.trim(),
       expression: input.expression,
     };
-    const value = JSON.stringify([...readPresets(request), preset]);
-    if (encodeURIComponent(value).length > 3600) {
+    const projected = JSON.stringify([...readPresets(request), preset]);
+    if (encodeURIComponent(projected).length > 3600) {
       return apiError(409, "PRESET_CAPACITY", "Preset storage is full", start);
     }
     const response = respond(preset, start);
-    response.cookies.set("stock-screener-presets", value, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 31536000,
-    });
+    // Independent cookie keys let concurrent same-browser saves merge in the cookie jar.
+    response.cookies.set(
+      `${PRESET_ITEM_PREFIX}${preset.id}`,
+      JSON.stringify(preset),
+      {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 31536000,
+      },
+    );
     return response;
   } catch {
     return apiError(

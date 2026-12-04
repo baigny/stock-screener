@@ -1,7 +1,32 @@
 "use client";
 
+import useFilterEngine from "../../hooks/useFilterEngine";
 import useStockData from "../../hooks/useStockData";
+import type { Stock } from "../../types/stock";
+import FilterPanel from "../FilterPanel/FilterPanel";
+import FeatureErrorBoundary from "../Layout/FeatureErrorBoundary";
 import DataGrid from "./DataGrid";
+
+function FilteredResults({ stocks }: { stocks: Stock[] }) {
+  const result = useFilterEngine(stocks);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 xl:flex-row">
+      <FeatureErrorBoundary name="Filters">
+        <FilterPanel stocks={stocks} count={result.matches.length} />
+      </FeatureErrorBoundary>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {!result.matches.length && (
+          <p className="mb-2 text-sm text-slate-600">
+            No stocks match these filters.
+          </p>
+        )}
+        <FeatureErrorBoundary name="Stock grid">
+          <DataGrid stocks={result.matches} />
+        </FeatureErrorBoundary>
+      </div>
+    </div>
+  );
+}
 
 export default function StockResults() {
   const stocks = useStockData();
@@ -34,5 +59,5 @@ export default function StockResults() {
       </div>
     );
   }
-  return <DataGrid stocks={stocks.data} />;
+  return <FilteredResults stocks={stocks.data} />;
 }

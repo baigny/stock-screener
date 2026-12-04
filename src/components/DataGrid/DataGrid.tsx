@@ -22,12 +22,14 @@ import {
   type Column,
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import useGridColumnVisibility from "../../hooks/useGridColumnVisibility";
 import { moveGridPosition, type GridPosition } from "../../lib/gridNavigation";
 import { useStockStore } from "../../stores/stockStore";
 import type { Stock } from "../../types/stock";
 import stockColumns from "./stockColumns";
 
 const columns = stockColumns();
+const columnIds = columns.flatMap(({ id }) => (id ? [id] : []));
 const ROW_HEIGHT = 36;
 const OVERSCAN = 10;
 const estimateRowSize = () => ROW_HEIGHT;
@@ -58,6 +60,7 @@ export default function DataGrid({ stocks }: { stocks: Stock[] }) {
   const selected = useStockStore((state) => state.selectedSymbol);
   const setSelected = useStockStore((state) => state.setSelectedSymbol);
   const sort = useStockStore((state) => state.sortConfig);
+  const columnVisibility = useGridColumnVisibility(columnIds);
   const setSort = useStockStore((state) => state.setSortConfig);
   const sorting = useMemo<SortingState>(
     () => (sort ? [{ id: sort.column, desc: sort.direction === "desc" }] : []),
@@ -70,7 +73,7 @@ export default function DataGrid({ stocks }: { stocks: Stock[] }) {
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     initialState: { columnPinning: { left: ["symbol"] } },
-    state: { sorting },
+    state: { sorting, columnVisibility },
     enableMultiSort: false,
     onSortingChange: (updater) => {
       const [next] = typeof updater === "function" ? updater(sorting) : updater;
@@ -120,7 +123,12 @@ export default function DataGrid({ stocks }: { stocks: Stock[] }) {
       rows.length - 1,
       Math.floor(viewport.scrollTop / ROW_HEIGHT),
     );
-    const position = active ?? { row: topRow, column: 0 };
+    const position =
+      active &&
+      active.row < rows.length &&
+      active.column < visibleColumns.length
+        ? active
+        : { row: topRow, column: 0 };
     const pageRows = Math.max(
       1,
       Math.floor((viewport.clientHeight - ROW_HEIGHT) / ROW_HEIGHT),
@@ -265,6 +273,12 @@ export default function DataGrid({ stocks }: { stocks: Stock[] }) {
       <p role="status" className="sr-only">
         {announcement}
       </p>
+      <p id={`${gridId}-status`} aria-live="polite" className="sr-only">
+        Showing {rows.length.toLocaleString("en-IN")} stocks.{" "}
+        {sort
+          ? `Sorted by ${table.getColumn(sort.column)?.columnDef.header ?? sort.column}, ${sort.direction === "asc" ? "ascending" : "descending"}.`
+          : "Unsorted."}
+      </p>
       <div
         ref={scrollContainer}
         className="min-h-0 flex-1 overflow-auto overscroll-contain"
@@ -274,6 +288,7 @@ export default function DataGrid({ stocks }: { stocks: Stock[] }) {
           style={{ width: table.getTotalSize() }}
           role="grid"
           aria-label="Simulated stock universe"
+          aria-describedby={`${gridId}-status`}
           aria-rowcount={rows.length + 1}
           aria-colcount={visibleColumns.length}
           aria-activedescendant={
@@ -317,6 +332,7 @@ export default function DataGrid({ stocks }: { stocks: Stock[] }) {
                     <th
                       key={header.id}
                       scope="col"
+                      aria-label={title}
                       aria-sort={sortDirection}
                       className="relative bg-slate-100 p-0 text-left"
                       style={{
@@ -383,7 +399,33 @@ export default function DataGrid({ stocks }: { stocks: Stock[] }) {
                         </div>
                       )}
                       <span
-                        aria-hidden="true"
+                        role="separator"
+                        aria-label={`Resize ${title} column`}
+                        aria-orientation="vertical"
+                        aria-valuemin={column.columnDef.minSize ?? 75}
+                        aria-valuemax={1200}
+                        aria-valuenow={header.getSize()}
+                        tabIndex={0}
+                        onKeyDown={(event) => {
+                          if (
+                            event.key !== "ArrowLeft" &&
+                            event.key !== "ArrowRight"
+                          )
+                            return;
+                          event.preventDefault();
+                          const step = event.key === "ArrowLeft" ? -10 : 10;
+                          const width = Math.min(
+                            1200,
+                            Math.max(
+                              column.columnDef.minSize ?? 75,
+                              header.getSize() + step,
+                            ),
+                          );
+                          table.setColumnSizing((sizes) => ({
+                            ...sizes,
+                            [column.id]: width,
+                          }));
+                        }}
                         onMouseDown={header.getResizeHandler()}
                         onTouchStart={header.getResizeHandler()}
                         className="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none border-r border-slate-300"

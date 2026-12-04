@@ -3,17 +3,20 @@ import type { Stock } from "./stock";
 type FilterFields = Stock & {
   highProximity: number;
   lowProximity: number;
+  priceVsSma50: "Above" | "Below" | "Neutral";
+  priceVsSma200: "Above" | "Below" | "Neutral";
+  volumeRatio: number;
   watchlistOnly: boolean;
   recentlyUpdated: boolean;
 };
 
-type Condition<T> = T extends number
+type Condition<T> = [T] extends [number]
   ? | { operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte"; value: number }
     | { operator: "between"; value: [number, number] }
     | { operator: "in" | "notIn"; value: number[] }
-  : T extends readonly (infer Item)[]
+  : [T] extends [readonly (infer Item)[]]
     ? { operator: "in" | "notIn"; value: Item[] }
-    : T extends boolean
+    : [T] extends [boolean]
       ? { operator: "eq" | "neq"; value: boolean }
       : | { operator: "eq" | "neq" | "contains" | "startsWith"; value: T }
         | { operator: "in" | "notIn"; value: T[] };

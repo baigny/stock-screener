@@ -15,6 +15,13 @@ export function round2(value: number) {
   return Math.round(value * 100) / 100;
 }
 
+function sessionVolume(average: number, noise: number, change: number) {
+  const magnitude = Math.abs(change);
+  return Math.round(
+    average * (0.65 + noise * 0.65 + magnitude * 18 + magnitude ** 3 * 8500),
+  );
+}
+
 export function generateOHLCV(
   seed: number,
   startPrice: number,
@@ -47,9 +54,7 @@ export function generateOHLCV(
           0.01,
           round2(Math.min(open, close) * (1 - (random() * volatility) / 2)),
         ),
-        volume: Math.round(
-          averageVolume * (0.65 + random() * 0.65 + Math.abs(change) * 18),
-        ),
+        volume: sessionVolume(averageVolume, random(), change),
       };
     });
   let earlierClose = startPrice;
@@ -69,9 +74,7 @@ export function generateOHLCV(
         0.01,
         round2(Math.min(open, end) * (1 - (earlierRandom() * volatility) / 2)),
       ),
-      volume: Math.round(
-        averageVolume * (0.65 + earlierRandom() * 0.65 + Math.abs(change) * 18),
-      ),
+      volume: sessionVolume(averageVolume, earlierRandom(), change),
     };
   });
   return [...earlier.reverse(), ...candles];

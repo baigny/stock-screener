@@ -7,5 +7,5 @@
     "prettier"
   ],
   "parserOptions": { "project": "./tsconfig.json" },
-  "ignorePatterns": ["next-env.d.ts", "postcss.config.cjs"]
+  "ignorePatterns": ["next-env.d.ts", "postcss.config.cjs", "coverage/"]
 }

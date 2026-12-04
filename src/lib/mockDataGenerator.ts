@@ -1,4 +1,5 @@
 import SECTORS from "../constants/SECTORS";
+import calculateRsi from "./calculateRsi";
 import type { IndexName, MarketCapCategory, Stock } from "../types/stock";
 import { generateOHLCV, round2, seededRandom } from "./ohlcvGenerator";
 
@@ -78,12 +79,9 @@ function makeUniverse() {
       history.slice(-period).reduce((sum, candle) => sum + candle.close, 0) /
       period;
     const last14 = history.slice(-15);
-    const moves = last14
-      .slice(1)
-      .map((candle, i) => candle.close - last14[i].close);
-    const gain = moves.reduce((sum, move) => sum + Math.max(0, move), 0);
-    const loss = moves.reduce((sum, move) => sum + Math.max(0, -move), 0);
-    const rsi14 = gain + loss === 0 ? 50 : round2((100 * gain) / (gain + loss));
+    const rsi14 = round2(
+      calculateRsi(history.map(({ close }) => close)).at(-1) ?? 50,
+    );
     const middle = avgClose(20);
     const standardDeviation = Math.sqrt(
       trailing.reduce((sum, candle) => sum + (candle.close - middle) ** 2, 0) /
