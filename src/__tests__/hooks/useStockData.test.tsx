@@ -23,6 +23,18 @@ afterEach(() => {
 });
 
 describe("useStockData", () => {
+  it("aborts a pending fetch when its last observer unmounts", async () => {
+    const abort = vi.fn();
+    const fetchStocks = vi.fn((_url: string, options: RequestInit) => {
+      options.signal?.addEventListener("abort", abort, { once: true });
+      return new Promise<Response>(() => {});
+    });
+    vi.stubGlobal("fetch", fetchStocks);
+    const { unmount } = renderStockData();
+    await waitFor(() => expect(fetchStocks).toHaveBeenCalledOnce());
+    unmount();
+    expect(abort).toHaveBeenCalledOnce();
+  });
   it("loads the stock universe with a cancellable request", async () => {
     const stocks = generateMockStocks(1);
     const fetchStocks = vi

@@ -25,6 +25,17 @@ const qualifying: Stock = {
   bollingerPosition: "Within",
 };
 
+it("finds real results for every preset in the seeded stock universe", () => {
+  const universe = generateMockStocks();
+  FILTER_PRESETS.forEach(({ name, filters }) => {
+    expect(
+      runStockFilters(universe, { operator: "and", children: filters }).matches
+        .length,
+      name,
+    ).toBeGreaterThan(0);
+  });
+});
+
 it.each<[string, Partial<Stock>, Partial<Stock>]>([
   ["Value Stocks", { pe: 15 }, { pe: null }],
   ["Growth Momentum", { profitGrowthYoY: 20 }, { sma50: 100 }],

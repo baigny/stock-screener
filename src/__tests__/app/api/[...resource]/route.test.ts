@@ -109,17 +109,43 @@ describe("mock stock API", () => {
       name: "Sample",
       expression,
     });
-    const cookie = response.cookies.get("stock-screener-presets");
+    const cookieName = `stock-screener-preset-${data.id}`;
+    const cookie = response.cookies.get(cookieName);
     expect(cookie?.httpOnly).toBe(true);
     expect(
       (
         await get(
           path,
           "",
-          `stock-screener-presets=${encodeURIComponent(cookie?.value ?? "")}`,
+          `${cookieName}=${encodeURIComponent(cookie?.value ?? "")}`,
         ).json()
       ).data,
     ).toEqual([data]);
+  });
+
+  it("keeps both saves when concurrent POSTs start with the same cookies", async () => {
+    const path = "filters/presets";
+    const expression = { operator: "and", children: [] };
+    const responses = await Promise.all(
+      ["First", "Second"].map((name) =>
+        post(path, JSON.stringify({ name, expression })),
+      ),
+    );
+    const cookies = responses.flatMap((response) => response.cookies.getAll());
+    expect(new Set(cookies.map(({ name }) => name)).size).toBe(2);
+    const legacy = { id: "legacy", name: "Legacy", expression };
+    const jar = [
+      `stock-screener-presets=${encodeURIComponent(JSON.stringify([legacy]))}`,
+      ...cookies.map(
+        ({ name, value }) => `${name}=${encodeURIComponent(value)}`,
+      ),
+    ].join("; ");
+    const { data } = await get(path, "", jar).json();
+    expect(data.map(({ name }: { name: string }) => name).sort()).toEqual([
+      "First",
+      "Legacy",
+      "Second",
+    ]);
   });
 
   it.each(["", "%7B", "%7B%7D"])(
@@ -138,10 +164,27 @@ describe("mock stock API", () => {
     ["{", "INVALID_JSON", 400],
     ['{"name":" "}', "INVALID_PRESET", 400],
     ['{"name":"sample","expression":false}', "INVALID_PRESET", 400],
+    ['{"name":"sample","expression":[]}', "INVALID_PRESET", 400],
+    [
+      '{"name":"sample","expression":{"operator":"unknown"}}',
+      "INVALID_PRESET",
+      400,
+    ],
+    [
+      '{"name":"sample","expression":{"id":"pe","enabled":true,"field":"pe","operator":"contains","value":"10"}}',
+      "INVALID_PRESET",
+      400,
+    ],
     [
       JSON.stringify({
         name: "sample",
-        expression: { value: "x".repeat(3600) },
+        expression: {
+          id: "company",
+          field: "companyName",
+          operator: "contains",
+          enabled: true,
+          value: "x".repeat(3600),
+        },
       }),
       "PRESET_CAPACITY",
       409,
