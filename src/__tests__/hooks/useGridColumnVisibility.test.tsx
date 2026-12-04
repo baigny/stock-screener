@@ -10,12 +10,13 @@ afterEach(() => {
 it("reacts to tablet and mobile breakpoint changes and unsubscribes", () => {
   let width = 1366;
   const subscriptions = new EventTarget();
-  const add = vi.spyOn(subscriptions, "addEventListener");
   const remove = vi.spyOn(subscriptions, "removeEventListener");
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: width <= (query.includes("767") ? 767 : 1279),
-    addEventListener: add.bind(subscriptions),
-    removeEventListener: remove.bind(subscriptions),
+    addEventListener: (type: string, listener: EventListener) =>
+      subscriptions.addEventListener(type, listener),
+    removeEventListener: (type: string, listener: EventListener) =>
+      subscriptions.removeEventListener(type, listener),
   }));
   const { result, unmount } = renderHook(() =>
     useGridColumnVisibility(["symbol", "companyName", "lastPrice", "atr"]),
