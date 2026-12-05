@@ -42,8 +42,11 @@ Stock detail, OHLCV history, and fundamentals are available under
 Use the filter panel to combine criteria, apply a screener preset, or remove
 individual criteria. The result count updates as criteria change. Use **Go to
 row** to jump within those results, the column menu to pin columns, and **?**
-inside the grid to see keyboard shortcuts. Candlestick charts and WebSocket
-updates are scheduled for later milestones.
+inside the grid to see keyboard shortcuts. Select a stock to open its
+candlestick chart, switch timeframes, toggle indicators, or view the OHLCV
+table. The 1D view shows the most recent daily candle because the simulated
+history API supplies daily records. The 5Y view groups candles by calendar
+week. WebSocket updates are scheduled for a later milestone.
 
 Run `npm run test:coverage` for Vitest coverage. For the browser regression,
 install Google Chrome, run `npm run build`, then run `npm run test:e2e`.

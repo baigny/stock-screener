@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import StockChartPanel from "../../../components/Chart/StockChartPanel";
+import AppProviders from "../../../components/Layout/AppProviders";
 import { findMockStock } from "../../../lib/mockDataGenerator";
 
 type StockDetailPageProps = { params: { symbol: string } };
@@ -31,6 +33,9 @@ export default function StockDetailPage({ params }: StockDetailPageProps) {
         {stock.sector} · {stock.industry}
       </p>
       <p className="font-mono tabular-nums">{price.format(stock.lastPrice)}</p>
+      <AppProviders>
+        <StockChartPanel symbol={stock.symbol} />
+      </AppProviders>
     </main>
   );
 }
