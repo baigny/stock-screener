@@ -8,6 +8,26 @@ const stock = { ...seed, lastPrice: 20, pe: null, sma50: 10 };
 const base = { id: "test", enabled: true };
 
 describe("stock filter execution", () => {
+  it("includes the 2x and 3x buckets in above-average volume", () => {
+    const avgVolume20D = 100;
+    const stocks = [
+      { ...stock, avgVolume20D, volume: 99, volumeVsAvg: "Below" },
+      { ...stock, avgVolume20D, volume: 100, volumeVsAvg: "Above" },
+      { ...stock, avgVolume20D, volume: 101, volumeVsAvg: "Above" },
+      { ...stock, avgVolume20D, volume: 200, volumeVsAvg: "2x" },
+      { ...stock, avgVolume20D, volume: 300, volumeVsAvg: "3x" },
+    ] satisfies (typeof stock)[];
+
+    expect(
+      runStockFilters(stocks, {
+        ...base,
+        field: "volumeVsAvg",
+        operator: "eq",
+        value: "Above",
+      }).matches,
+    ).toEqual(stocks.slice(2));
+  });
+
   it.each<[FilterConfig, boolean]>([
     [{ ...base, field: "lastPrice", operator: "eq", value: 20 }, true],
     [{ ...base, field: "lastPrice", operator: "neq", value: 20 }, false],
