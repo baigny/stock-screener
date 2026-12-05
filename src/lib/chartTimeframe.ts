@@ -11,6 +11,15 @@ const SESSIONS: Record<ChartTimeframe, number> = {
   "5Y": 1260,
 };
 
+export function visibleCandleWindow(
+  length: number,
+  range: { from: number; to: number },
+) {
+  const start = Math.min(length, Math.max(0, Math.ceil(range.from)));
+  const end = Math.min(length, Math.max(start, Math.floor(range.to) + 1));
+  return { start, end };
+}
+
 export function selectChartTimeframe(
   candles: readonly OHLCV[],
   timeframe: ChartTimeframe,

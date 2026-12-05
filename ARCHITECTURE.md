@@ -8,11 +8,21 @@ flowchart TD
     Root --> Detail["Stock detail page (server)"]
     Screener --> Provider["AppProviders (client)"]
     Provider --> Results["StockResults"]
+    Results --> Filters["FilterPanel"]
     Results --> Status["Loading or retry"]
     Results --> Grid["DataGrid"]
-    Grid --> SymbolLink["Symbol link"]
-    SymbolLink --> Detail
+    Grid --> StockSelection["Row click, symbol link, or Enter"]
+    StockSelection -->|Narrow screens or direct link| Detail
+    StockSelection -->|Desktop| ChartPanel
     Grid --> Table["TanStack Table"]
+    Detail --> DetailProvider["AppProviders (client)"]
+    DetailProvider --> ChartPanel["StockChartPanel and error boundary"]
+    ChartPanel -->|Loads on demand| Chart["StockChart"]
+    Chart --> Plot["Lightweight Charts and RSI pane"]
+    Chart --> HistoryTable["Accessible OHLCV table"]
+    Plot --> Viewport["Visible candle window"]
+    Viewport --> HistoryTable
+    Viewport --> Profile["Volume Profile"]
 ```
 
 ## State and data flow
@@ -34,9 +44,12 @@ flowchart LR
         Engine["Filter engine"]
         Grid["DataGrid"]
         UI["Zustand UI store"]
-        Table["Local grid state (page and column widths)"]
+        Table["TanStack Table sorting, column widths, and pinning"]
         Disk["Browser local storage"]
         Prices["Zustand / Immer quote store"]
+        Chart["Inline or detail-page StockChart with per-symbol history query"]
+        HistoryCache["Current page TanStack Query cache"]
+        Indicators["Timeframe and indicator calculations"]
         Results -->|useQuery| Hook
         Hook <-->|Cache, retry and refresh| Cache
         Hook -->|Result state and stock rows| Results
@@ -52,9 +65,13 @@ flowchart LR
         Grid <-->|Column sizing and pinning| Table
         Grid -->|Sorted row count and scroll element| Virtual["TanStack Virtual"]
         Virtual -->|Visible row indexes and spacer heights| Grid
+        Chart <-->|Cache, cancellation and retry| HistoryCache
+        Chart <-->|Candles and indicator series| Indicators
     end
     Hook -->|GET /api/stocks| API
     API -->|HTTP status and typed stock payload| Hook
+    Chart -->|GET /api/stocks/:symbol/history| API
+    API -->|Historical OHLCV| Chart
     Stream["Future streaming milestone"] -.->|Quote batches| Prices
 ```
 
@@ -74,7 +91,7 @@ stock within its cap-band limits.
 | TanStack Table and Virtual         | Use TanStack Table for sorting, sizing, and pinning, and TanStack Virtual to render the visible window of fixed-height rows. |
 | TanStack Query                     | Cache the universe and expose request status, cancellation, and retry through a testable hook.                               |
 | Zustand and Immer                  | Keep UI state independent of quote batches. Persist only the watchlist and scope future subscriptions to individual symbols. |
-| Lightweight Charts and ws          | Use a financial candlestick library and a real WebSocket transport in the chart and streaming milestones.                    |
+| Lightweight Charts and ws          | Load the candlestick library on the stock detail page. Use the WebSocket transport in the streaming milestone.               |
 | Tailwind and Vitest                | Keep style rules near their components and run React Testing Library tests locally.                                          |
 
 ## Case studies from the brief
