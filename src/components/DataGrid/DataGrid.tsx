@@ -46,7 +46,15 @@ function pinnedStyle(column: Column<Stock>, header = false): CSSProperties {
   };
 }
 
-export default function DataGrid({ stocks }: { stocks: Stock[] }) {
+export default function DataGrid({
+  stocks,
+  onOpenStock,
+  onTabToChart,
+}: {
+  stocks: Stock[];
+  onOpenStock?: (symbol: string) => boolean;
+  onTabToChart?: () => void;
+}) {
   const scrollContainer = useRef<HTMLDivElement>(null);
   const gridId = useId();
   const router = useRouter();
@@ -115,8 +123,19 @@ export default function DataGrid({ stocks }: { stocks: Stock[] }) {
     return `${gridId}-${row}-${column}`;
   }
 
+  function openStock(symbol: string) {
+    setSelected(symbol);
+    if (!onOpenStock?.(symbol)) router.push(`/screener/${symbol}`);
+  }
+
   function handleGridKey(event: KeyboardEvent<HTMLTableElement>) {
-    if (event.target !== event.currentTarget || !rows.length) return;
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "Tab" && !event.shiftKey && onTabToChart) {
+      event.preventDefault();
+      onTabToChart();
+      return;
+    }
+    if (!rows.length) return;
     const viewport = scrollContainer.current;
     if (!viewport) return;
     const topRow = Math.min(
@@ -160,8 +179,7 @@ export default function DataGrid({ stocks }: { stocks: Stock[] }) {
     if (!row) return;
     if (event.key === "Enter") {
       event.preventDefault();
-      setSelected(row.id);
-      router.push(`/screener/${row.id}`);
+      openStock(row.id);
     } else if (event.key === " ") {
       event.preventDefault();
       toggleWatchlist(row.id);
@@ -458,8 +476,7 @@ export default function DataGrid({ stocks }: { stocks: Stock[] }) {
                       event.target.closest("a")
                     )
                       return;
-                    setSelected(row.id);
-                    router.push(`/screener/${row.id}`);
+                    openStock(row.id);
                   }}
                 >
                   {row.getVisibleCells().map((cell, columnIndex) => (
@@ -475,7 +492,17 @@ export default function DataGrid({ stocks }: { stocks: Stock[] }) {
                           href={`/screener/${row.id}`}
                           tabIndex={-1}
                           className="font-semibold text-blue-700"
-                          onClick={() => setSelected(row.id)}
+                          onClick={(event) => {
+                            setSelected(row.id);
+                            if (
+                              !event.ctrlKey &&
+                              !event.metaKey &&
+                              !event.shiftKey &&
+                              !event.altKey &&
+                              onOpenStock?.(row.id)
+                            )
+                              event.preventDefault();
+                          }}
                         >
                           {row.id}
                         </Link>
