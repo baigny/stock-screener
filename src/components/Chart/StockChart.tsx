@@ -6,6 +6,7 @@ import {
   createChart,
   type IChartApi,
   type ISeriesApi,
+  type LogicalRange,
   type UTCTimestamp,
 } from "lightweight-charts";
 import calculateRsi from "../../lib/calculateRsi";
@@ -18,6 +19,7 @@ import {
 import {
   CHART_TIMEFRAMES,
   selectChartTimeframe,
+  visibleCandleWindow,
   type ChartTimeframe,
 } from "../../lib/chartTimeframe";
 import { formatPrice, formatVolume } from "../../lib/stockFormatting";
@@ -38,6 +40,10 @@ const COLORS = {
   EMA: ["#0891b2", "#db2777"],
 };
 
+function candleDate(time: number) {
+  return new Date(time * 1000).toISOString().slice(0, 10);
+}
+
 async function loadHistory(symbol: string, signal: AbortSignal) {
   const response = await fetch(
     `/api/stocks/${encodeURIComponent(symbol)}/history`,
@@ -54,7 +60,10 @@ function ChartView({ history, symbol }: { history: OHLCV[]; symbol: string }) {
   const [enabled, setEnabled] = useState<Indicator[]>(["SMA"]);
   const [settings, setSettings] = useState(OPTIONS);
   const [focused, setFocused] = useState<number>();
+  const [cursor, setCursor] = useState<{ x: number; y: number }>();
   const [announcement, setAnnouncement] = useState("");
+  const [visibleWindow, setVisibleWindow] =
+    useState<ReturnType<typeof visibleCandleWindow>>();
   const [table, setTable] = useState(false);
   const [highContrast, setHighContrast] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -66,11 +75,28 @@ function ChartView({ history, symbol }: { history: OHLCV[]; symbol: string }) {
   const chartApi = useRef<IChartApi | null>(null);
   const candleApi = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const rsiApi = useRef<IChartApi | null>(null);
+  const savedRange = useRef<LogicalRange | null>(null);
   const { candles, sessions } = useMemo(
     () => selectChartTimeframe(history, timeframe),
     [history, timeframe],
   );
   const showRsi = enabled.includes("RSI");
+  const initialRange = useMemo(
+    () => ({
+      from: Math.max(-0.5, candles.length - sessions - 0.5),
+      to: candles.length - 0.5,
+    }),
+    [candles.length, sessions],
+  );
+  const window =
+    visibleWindow ?? visibleCandleWindow(candles.length, initialRange);
+  const firstVisible =
+    window.start < window.end ? candles[window.start] : undefined;
+  const lastVisible = firstVisible ? candles[window.end - 1] : undefined;
+  const visibleDates =
+    firstVisible && lastVisible
+      ? `${candleDate(firstVisible.time)} to ${candleDate(lastVisible.time)}`
+      : "";
 
   useEffect(() => {
     if (!container.current || table || !candles.length) return undefined;
@@ -172,23 +198,25 @@ function ChartView({ history, symbol }: { history: OHLCV[]; symbol: string }) {
       );
     }
     const indexByTime = new Map(data.map(({ time }, index) => [time, index]));
-    chart.subscribeCrosshairMove(({ time }) =>
-      setFocused(indexByTime.get(time as UTCTimestamp)),
-    );
-    const range = {
-      from: Math.max(-0.5, data.length - sessions - 0.5),
-      to: data.length - 0.5,
-    };
+    chart.subscribeCrosshairMove(({ time, point }) => {
+      const index = indexByTime.get(time as UTCTimestamp);
+      setFocused(index);
+      setCursor(index !== undefined ? point : undefined);
+    });
     let profileFrame = 0;
     const sync = () => {
       const visible = chart.timeScale().getVisibleLogicalRange();
       if (!visible) return;
+      savedRange.current = visible;
+      const next = visibleCandleWindow(candles.length, visible);
+      setVisibleWindow((current) =>
+        current?.start === next.start && current.end === next.end
+          ? current
+          : next,
+      );
       rsi?.timeScale().setVisibleLogicalRange(visible);
       if (enabled.includes("Volume Profile")) {
-        const slice = candles.slice(
-          Math.max(0, Math.floor(visible.from)),
-          Math.min(candles.length, Math.ceil(visible.to) + 1),
-        );
+        const slice = candles.slice(next.start, next.end);
         cancelAnimationFrame(profileFrame);
         profileFrame = requestAnimationFrame(() => {
           setProfile(
@@ -207,7 +235,9 @@ function ChartView({ history, symbol }: { history: OHLCV[]; symbol: string }) {
       }
     };
     chart.timeScale().subscribeVisibleLogicalRangeChange(sync);
-    chart.timeScale().setVisibleLogicalRange(range);
+    chart
+      .timeScale()
+      .setVisibleLogicalRange(savedRange.current ?? initialRange);
     sync();
     return () => {
       cancelAnimationFrame(profileFrame);
@@ -218,7 +248,7 @@ function ChartView({ history, symbol }: { history: OHLCV[]; symbol: string }) {
       chartApi.current = null;
       candleApi.current = null;
     };
-  }, [candles, enabled, highContrast, sessions, settings, showRsi, table]);
+  }, [candles, enabled, highContrast, initialRange, settings, showRsi, table]);
 
   const candle = candles[focused ?? candles.length - 1];
   const details = candle
@@ -269,8 +299,12 @@ function ChartView({ history, symbol }: { history: OHLCV[]; symbol: string }) {
             aria-pressed={timeframe === range}
             className="rounded border px-2 py-1 aria-pressed:bg-brand-100"
             onClick={() => {
+              if (range === timeframe) return;
+              savedRange.current = null;
+              setVisibleWindow(undefined);
               setTimeframe(range);
               setFocused(undefined);
+              setCursor(undefined);
             }}
           >
             {range}
@@ -382,6 +416,14 @@ function ChartView({ history, symbol }: { history: OHLCV[]; symbol: string }) {
         </ul>
       )}
       <p className="text-xs tabular-nums text-slate-700">{details}</p>
+      {visibleDates && (
+        <p
+          className="text-xs tabular-nums text-slate-600"
+          aria-label="Visible date range"
+        >
+          {visibleDates}
+        </p>
+      )}
       <p className="sr-only" role="status">
         {announcement}
       </p>
@@ -401,10 +443,10 @@ function ChartView({ history, symbol }: { history: OHLCV[]; symbol: string }) {
               </tr>
             </thead>
             <tbody>
-              {candles.slice(-sessions).map((row) => (
+              {candles.slice(window.start, window.end).map((row) => (
                 <tr key={row.time}>
                   <th scope="row" className="p-2">
-                    {new Date(row.time * 1000).toISOString().slice(0, 10)}
+                    {candleDate(row.time)}
                   </th>
                   {[row.open, row.high, row.low, row.close].map(
                     (value, index) => (
@@ -431,7 +473,11 @@ function ChartView({ history, symbol }: { history: OHLCV[]; symbol: string }) {
               role="application"
               aria-label="Candlestick plot. Use arrow keys to inspect candles and Enter to hear their values."
               tabIndex={0}
-              onDoubleClick={() => chartApi.current?.timeScale().fitContent()}
+              onDoubleClick={() =>
+                chartApi.current
+                  ?.timeScale()
+                  .setVisibleLogicalRange(initialRange)
+              }
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
                   setAnnouncement(details);
@@ -449,6 +495,7 @@ function ChartView({ history, symbol }: { history: OHLCV[]; symbol: string }) {
                   ),
                 );
                 setFocused(index);
+                setCursor(undefined);
                 const selected = candles[index];
                 if (selected && candleApi.current)
                   chartApi.current?.setCrosshairPosition(
@@ -458,6 +505,33 @@ function ChartView({ history, symbol }: { history: OHLCV[]; symbol: string }) {
                   );
               }}
             />
+            {cursor && candle && (
+              <div
+                role="tooltip"
+                className="pointer-events-none absolute z-20 w-48 whitespace-normal rounded border border-slate-200 bg-white p-2 text-xs tabular-nums text-slate-800 shadow-sm"
+                style={{
+                  left: Math.max(
+                    0,
+                    Math.min(
+                      cursor.x + 12,
+                      (container.current?.clientWidth ?? 192) - 192,
+                    ),
+                  ),
+                  top: Math.max(
+                    0,
+                    Math.min(
+                      cursor.y + 12,
+                      (container.current?.clientHeight ?? 108) - 108,
+                    ),
+                  ),
+                }}
+              >
+                <span className="block font-semibold">
+                  {candleDate(candle.time)}
+                </span>
+                {details}
+              </div>
+            )}
             {enabled.includes("Volume Profile") && (
               <div
                 aria-label="Volume profile"
