@@ -1,5 +1,47 @@
 // eslint-disable-next-line import/no-extraneous-dependencies -- Playwright only runs browser tests.
 import { expect, test } from "@playwright/test";
+import type { ApiResponse } from "../src/types/api";
+import type { Stock } from "../src/types/stock";
+
+test("filters every above-average stock locally without refetching the universe", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  let stockRequests = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/stocks") stockRequests += 1;
+  });
+  const response = page.waitForResponse(
+    (entry) => new URL(entry.url()).pathname === "/api/stocks" && entry.ok(),
+  );
+  await page.goto("/screener");
+  const result = (await (await response).json()) as ApiResponse<Stock[]>;
+  if (!result.success) throw new Error(result.error.message);
+  const grid = page.getByRole("grid");
+  await expect(grid).toHaveAttribute("aria-rowcount", "5001");
+  expect(stockRequests).toBe(1);
+
+  const matches = result.data.filter(
+    ({ volume, avgVolume20D }) => avgVolume20D > 0 && volume > avgVolume20D,
+  );
+  expect(
+    matches.some(({ volume, avgVolume20D }) => volume >= 2 * avgVolume20D),
+  ).toBe(true);
+  const panel = page.getByRole("complementary", { name: "Filters" });
+  await panel.getByText("Technical", { exact: true }).click();
+  await panel
+    .getByRole("group", { name: "Volume vs 20D average" })
+    .getByRole("radio", { name: "Above", exact: true })
+    .check();
+  await expect(grid).toHaveAttribute(
+    "aria-rowcount",
+    String(matches.length + 1),
+  );
+  await grid.getByRole("button", { name: "Symbol", exact: true }).click();
+  await panel.getByRole("button", { name: "Clear All Filters" }).click();
+  await expect(grid).toHaveAttribute("aria-rowcount", "5001");
+  expect(stockRequests).toBe(1);
+});
 
 test("applies seeded breakouts and restores the complete virtual grid", async ({
   page,

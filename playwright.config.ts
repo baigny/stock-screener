@@ -8,7 +8,7 @@ export default defineConfig({
   use: { baseURL: url, channel: "chrome" },
   webServer: {
     command: "npm run start -- --hostname 127.0.0.1 --port 3000",
-    url,
+    url: `${url}/api/stocks?pageSize=1`,
     reuseExistingServer: false,
   },
 });

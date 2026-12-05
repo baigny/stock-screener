@@ -130,4 +130,23 @@ describe("advanced stock grid", () => {
     fireEvent.keyDown(grid, { key: "Enter" });
     expect(push).toHaveBeenCalledWith("/screener/TEST-2");
   });
+
+  it("selects a stock when a non-symbol cell is clicked", () => {
+    render(<DataGrid stocks={stocks(50)} />);
+    const symbol = screen.getByRole("link", { name: "TEST-1" });
+    const row = symbol.closest("tr") as HTMLTableRowElement;
+    fireEvent.click(row.cells[1]);
+    expect(useStockStore.getState().selectedSymbol).toBe("TEST-1");
+    expect(push).toHaveBeenCalledOnce();
+    expect(push).toHaveBeenCalledWith("/screener/TEST-1");
+  });
+
+  it("opens the inline chart from a symbol link without navigating", () => {
+    const openChart = vi.fn(() => true);
+    render(<DataGrid stocks={stocks(50)} onOpenStock={openChart} />);
+    const link = screen.getByRole("link", { name: "TEST-1" });
+    expect(fireEvent.click(link)).toBe(false);
+    expect(openChart).toHaveBeenCalledWith("TEST-1");
+    expect(push).not.toHaveBeenCalled();
+  });
 });
