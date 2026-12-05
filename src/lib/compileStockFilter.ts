@@ -10,6 +10,15 @@ function createPredicate(
   filter: FilterConfig,
   context: FilterContext,
 ): Predicate {
+  if (
+    filter.field === "volumeVsAvg" &&
+    filter.operator === "eq" &&
+    filter.value === "Above"
+  ) {
+    return ({ volume, avgVolume20D }) =>
+      avgVolume20D > 0 && volume > avgVolume20D;
+  }
+
   const matches = (value: StockValue): boolean => {
     if (value == null || (typeof value === "number" && !Number.isFinite(value)))
       return false;
