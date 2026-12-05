@@ -38,15 +38,19 @@ Stock detail, OHLCV history, and fundamentals are available under
 - [Architecture](ARCHITECTURE.md) documents the component hierarchy, data and
   state flow, and framework decisions.
 - [Days 1–3 progress](progress/day-01-03.md) records Tasks 1.1–1.6.
+- [Day 7 progress](progress/day-07.md) records the December 5 volume filter follow-up and chart milestone.
 
 Use the filter panel to combine criteria, apply a screener preset, or remove
 individual criteria. The result count updates as criteria change. Use **Go to
 row** to jump within those results, the column menu to pin columns, and **?**
 inside the grid to see keyboard shortcuts. Select a stock to open its
-candlestick chart, switch timeframes, toggle indicators, or view the OHLCV
+candlestick chart beside the grid on desktop or on its detail page on narrower
+screens. Switch timeframes, toggle indicators, or view the OHLCV
 table. The 1D view shows the most recent daily candle because the simulated
 history API supplies daily records. The 5Y view groups candles by calendar
-week. WebSocket updates are scheduled for a later milestone.
+week. The OHLCV table and Volume Profile follow the visible chart range.
+Double-click the plot to restore the selected timeframe. WebSocket updates
+are scheduled for a later milestone.
 
 Run `npm run test:coverage` for Vitest coverage. For the browser regression,
 install Google Chrome, run `npm run build`, then run `npm run test:e2e`.
