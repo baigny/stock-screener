@@ -451,7 +451,16 @@ export default function DataGrid({ stocks }: { stocks: Stock[] }) {
                   key={key}
                   aria-rowindex={index + 2}
                   style={{ height: ROW_HEIGHT }}
-                  className={`group ${background} hover:bg-blue-50`}
+                  className={`group cursor-pointer ${background} hover:bg-blue-50`}
+                  onClick={(event) => {
+                    if (
+                      event.target instanceof Element &&
+                      event.target.closest("a")
+                    )
+                      return;
+                    setSelected(row.id);
+                    router.push(`/screener/${row.id}`);
+                  }}
                 >
                   {row.getVisibleCells().map((cell, columnIndex) => (
                     <td
