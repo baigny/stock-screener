@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import { selectChartTimeframe } from "../../lib/chartTimeframe";
+import {
+  selectChartTimeframe,
+  visibleCandleWindow,
+} from "../../lib/chartTimeframe";
 import type { OHLCV } from "../../types/chart";
 
 const prices: OHLCV[] = [
@@ -40,5 +43,24 @@ it("aggregates five-year candles by week", () => {
   expect(selectChartTimeframe(prices, "5Y")).toEqual({
     candles: [{ ...prices[0], high: 19, close: 17, volume: 300 }, prices[2]],
     sessions: 2,
+  });
+});
+
+it("excludes adjacent candles at fractional viewport edges", () => {
+  const { start, end } = visibleCandleWindow(prices.length, {
+    from: 0.2,
+    to: 1.8,
+  });
+  expect(prices.slice(start, end)).toEqual([prices[1]]);
+});
+
+it("clips visible windows to the loaded candle bounds", () => {
+  expect(visibleCandleWindow(3, { from: -3, to: 8 })).toEqual({
+    start: 0,
+    end: 3,
+  });
+  expect(visibleCandleWindow(3, { from: 5, to: 8 })).toEqual({
+    start: 3,
+    end: 3,
   });
 });
